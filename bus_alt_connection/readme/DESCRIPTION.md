@@ -61,11 +61,13 @@ To be more precise, NOTIFY statements are properly transfered by
 PgBouncer in that mode; only the LISTEN statement isn't (because it
 needs to keep the server connection open).
 
-So for the unique "listening" connection per instance that requires this
-statement
-([here](https://github.com/odoo/odoo/blob/12.0/addons/bus/models/bus.py#L166)),
-we need odoo to connect directly to the pg server, bypassing PgBouncer.
+This module sends the bus dispatcher's long-lived listening connection directly
+to PostgreSQL, bypassing PgBouncer. Ordinary transactions, including notification
+sending and the dispatch workers' notification fetching, keep using the normal
+Odoo database endpoint.
 
-That's what this module implements, by overriding the relevant method of
-the
-[Dispatcher](https://github.com/odoo/odoo/blob/12.0/addons/bus/models/bus.py#L105).
+Odoo 20 has no public connection factory hook for this listener. The module
+adapts only the listener function's database binding, retaining the core bytecode,
+retry loop, shutdown handling and dispatcher singleton. Other global lookups
+remain live; the shared database module and its connection pool are untouched.
+This adapter is specific to the Odoo 20 listener implementation.

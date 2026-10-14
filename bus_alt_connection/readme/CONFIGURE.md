@@ -2,8 +2,8 @@ You need to define how to connect directly to the database:
 
 - Either by defining environment variables:
 
-  > - `IMDISPATCHER_DB_HOST=db-01`
-  > - `IMDISPATCHER_DB_PORT=5432`
+  > - `ODOO_IMDISPATCHER_DB_HOST=db-01`
+  > - `ODOO_IMDISPATCHER_DB_PORT=5432`
 
 - Or in Odoo's configuration file:
 
@@ -13,3 +13,7 @@ You need to define how to connect directly to the database:
 imdispatcher_db_host = db-01
 imdispatcher_db_port = 5432
 ```
+
+The listener uses the database selected by `db_system` (default `postgres`).
+Unspecified host or port values retain the ordinary database configuration.
+With neither option set, the standard Odoo connection behavior is preserved.
