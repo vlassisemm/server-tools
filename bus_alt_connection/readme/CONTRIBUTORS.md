@@ -1,1 +1,2 @@
 - Nils Hamerlinck \<<nils@trobz.com>\>
+- Moises Lopez (original cron settings and fallback proposal, PR3692)

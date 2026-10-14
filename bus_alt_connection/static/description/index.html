@@ -463,25 +463,40 @@ the
 </div>
 <div class="section" id="configuration">
 <h3><a class="toc-backref" href="#toc-entry-2">Configuration</a></h3>
-<p>You need to define how to connect directly to the database:</p>
-<ul>
-<li><p class="first">Either by defining environment variables:</p>
-<blockquote>
-<ul class="simple">
-<li><tt class="docutils literal"><span class="pre">IMDISPATCHER_DB_HOST=db-01</span></tt></li>
-<li><tt class="docutils literal">IMDISPATCHER_DB_PORT=5432</tt></li>
-</ul>
-</blockquote>
-</li>
-<li><p class="first">Or in Odoo’s configuration file:</p>
-</li>
-</ul>
+<p>Define the direct PostgreSQL endpoint for the long-lived bus listener
+with <tt class="docutils literal">ODOO_IMDISPATCHER_DB_HOST</tt> and <tt class="docutils literal">ODOO_IMDISPATCHER_DB_PORT</tt>, or
+the corresponding <tt class="docutils literal">imdispatcher_db_host</tt> and <tt class="docutils literal">imdispatcher_db_port</tt>
+options in Odoo’s ini file. Environment variables take precedence over
+ini values. Ordinary transactions continue using Odoo’s <tt class="docutils literal">db_host</tt> and
+<tt class="docutils literal">db_port</tt> (for example, PgBouncer).</p>
+<p>Cron listeners can use <tt class="docutils literal">ODOO_CRON_DB_HOST</tt> and <tt class="docutils literal">ODOO_CRON_DB_PORT</tt>,
+or <tt class="docutils literal">cron_db_host</tt> and <tt class="docutils literal">cron_db_port</tt> ini options. Each absent cron
+option falls back to the corresponding bus option. With no alternate
+options, native Odoo connections remain unchanged.</p>
 <pre class="code ini literal-block">
 <span class="k">[options]</span><span class="w">
-</span><span class="na">(...)</span><span class="w">
-</span><span class="na">imdispatcher_db_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">db-01</span><span class="w">
-</span><span class="na">imdispatcher_db_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">5432</span>
+</span><span class="na">db_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">pgbouncer</span><span class="w">
+</span><span class="na">db_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">6432</span><span class="w">
+</span><span class="na">imdispatcher_db_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">postgres</span><span class="w">
+</span><span class="na">imdispatcher_db_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">5432</span><span class="w">
+</span><span class="c1"># Optional independent cron listener endpoint:</span><span class="w">
+</span><span class="na">cron_db_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">postgres</span><span class="w">
+</span><span class="na">cron_db_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">5432</span>
 </pre>
+<p>This applies to both threaded (<tt class="docutils literal">workers = 0</tt>) and prefork servers.
+Load the addon server-wide so the patches are present before cron
+workers start, even without a preloaded database. Cron job SQL, database
+listing and notification sending retain the ordinary endpoint.</p>
+<p>Odoo 19.0 uses the <tt class="docutils literal">postgres</tt> database for both bus and cron
+coordination. Odoo 20.0 additionally supports its native <tt class="docutils literal">db_system</tt>
+configuration; that option is not available in 19.0.</p>
+<p>Core has no public listener connection hook. The addon therefore gives
+only the native listener entry points a private connection binding,
+preserving their code, closures, defaults, live globals, retry/stop
+lifecycle and existing bus singleton. This adapter depends on the native
+19.0 entry points retaining their current connection calls. A dedicated
+pool discards each alternate session when its cursor closes, without
+changing Odoo’s shared pool.</p>
 </div>
 <div class="section" id="bug-tracker">
 <h3><a class="toc-backref" href="#toc-entry-3">Bug Tracker</a></h3>
@@ -505,6 +520,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <h2>Contributors</h2>
 <ul class="simple">
 <li>Nils Hamerlinck &lt;<a class="reference external" href="mailto:nils&#64;trobz.com">nils&#64;trobz.com</a>&gt;</li>
+<li>Moises Lopez (original cron settings and fallback proposal, PR3692)</li>
 </ul>
 </div>
 <div class="section" id="maintainers">
