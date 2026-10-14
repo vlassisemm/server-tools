@@ -71,3 +71,19 @@ adapts only the listener function's database binding, retaining the core bytecod
 retry loop, shutdown handling and dispatcher singleton. Other global lookups
 remain live; the shared database module and its connection pool are untouched.
 This adapter is specific to the Odoo 20 listener implementation.
+
+Cron workers also hold a `LISTEN cron_trigger` session. This module routes that
+connection directly in both server modes, while cron job transactions retain
+the pooled endpoint. Allow one direct connection per cron worker plus each bus
+dispatcher when sizing PostgreSQL connection limits. The same private binding
+adapter retains the native cron loops, retry/recycling behavior and prefork
+startup, without changing the shared SQL module or setting thread-local state.
+
+When you control PgBouncer, per-database session pooling for the system database
+is another deployment option. This module is useful when the pooler cannot be
+reconfigured or when listener sessions should bypass its restarts. The system
+database can be selected through `db_system`; it is not necessarily `postgres`.
+
+Bypassing PgBouncer keeps listener sessions attached during a pooler restart.
+Ordinary requests and cron jobs can still fail while their pooled connections
+recover; this module does not change the ordinary pool's retry behavior.

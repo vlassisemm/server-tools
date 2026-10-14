@@ -111,6 +111,25 @@ singleton. Other global lookups remain live; the shared database module
 and its connection pool are untouched. This adapter is specific to the
 Odoo 20 listener implementation.
 
+Cron workers also hold a ``LISTEN cron_trigger`` session. This module
+routes that connection directly in both server modes, while cron job
+transactions retain the pooled endpoint. Allow one direct connection per
+cron worker plus each bus dispatcher when sizing PostgreSQL connection
+limits. The same private binding adapter retains the native cron loops,
+retry/recycling behavior and prefork startup, without changing the
+shared SQL module or setting thread-local state.
+
+When you control PgBouncer, per-database session pooling for the system
+database is another deployment option. This module is useful when the
+pooler cannot be reconfigured or when listener sessions should bypass
+its restarts. The system database can be selected through ``db_system``;
+it is not necessarily ``postgres``.
+
+Bypassing PgBouncer keeps listener sessions attached during a pooler
+restart. Ordinary requests and cron jobs can still fail while their
+pooled connections recover; this module does not change the ordinary
+pool's retry behavior.
+
 **Table of contents**
 
 .. contents::
@@ -160,6 +179,20 @@ The listener uses the database selected by ``db_system`` (default
 database configuration. With neither option set, the standard Odoo
 connection behavior is preserved.
 
+Cron listeners in both threaded (``--workers=0``) and prefork mode also
+require persistent sessions. Set ``ODOO_CRON_DB_HOST`` /
+``ODOO_CRON_DB_PORT`` in the environment, or ``cron_db_host`` /
+``cron_db_port`` in the configuration file. Each unspecified cron option
+falls back to its corresponding bus option; an environment option takes
+precedence over the same option in the configuration file. Values still
+missing after fallback use the ordinary Odoo host/port.
+
+Both endpoints must reach the same PostgreSQL cluster and system
+database, using the ordinary database user, password and SSL settings.
+Only listening connections use the alternate endpoints; database
+listing, NOTIFY sending, notification fetching and cron job transactions
+use ``db_host`` / ``db_port``.
+
 Bug Tracker
 ===========
 
@@ -182,6 +215,9 @@ Contributors
 ------------
 
 - Nils Hamerlinck <nils@trobz.com>
+
+- Moisés López (Vauxoo): original cron listener proposal in
+  OCA/server-tools #3692.
 
 Maintainers
 -----------

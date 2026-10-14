@@ -52,13 +52,17 @@ class ListenerConnectionPool(sql_db.ConnectionPool):
         return super().give_back(connection, keep_in_pool=False)
 
 
-def listener_db_connect(db_name, **kwargs):
+def _listener_db_connect(db_name, listener, **kwargs):
     """Route only a listener's system connection to its configured endpoint."""
     overrides = {}
     for parameter in ("host", "port"):
         value = os.environ.get(
-            f"ODOO_IMDISPATCHER_DB_{parameter.upper()}"
-        ) or config.get(f"imdispatcher_db_{parameter}")
+            f"ODOO_{listener.upper()}_DB_{parameter.upper()}"
+        ) or config.get(f"{listener}_db_{parameter}")
+        if not value and listener == "cron":
+            value = os.environ.get(
+                f"ODOO_IMDISPATCHER_DB_{parameter.upper()}"
+            ) or config.get(f"imdispatcher_db_{parameter}")
         if value:
             overrides[parameter] = value
     if db_name != config["db_system"] or not overrides:
@@ -66,3 +70,11 @@ def listener_db_connect(db_name, **kwargs):
     database, info = sql_db.connection_info_for(db_name)
     info = dict(info, **overrides)
     return sql_db.Connection(ListenerConnectionPool(maxconn=1), database, info)
+
+
+def listener_db_connect(db_name, **kwargs):
+    return _listener_db_connect(db_name, "imdispatcher", **kwargs)
+
+
+def cron_db_connect(db_name, **kwargs):
+    return _listener_db_connect(db_name, "cron", **kwargs)

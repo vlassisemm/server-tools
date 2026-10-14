@@ -441,6 +441,22 @@ the core bytecode, retry loop, shutdown handling and dispatcher
 singleton. Other global lookups remain live; the shared database module
 and its connection pool are untouched. This adapter is specific to the
 Odoo 20 listener implementation.</p>
+<p>Cron workers also hold a <tt class="docutils literal">LISTEN cron_trigger</tt> session. This module
+routes that connection directly in both server modes, while cron job
+transactions retain the pooled endpoint. Allow one direct connection per
+cron worker plus each bus dispatcher when sizing PostgreSQL connection
+limits. The same private binding adapter retains the native cron loops,
+retry/recycling behavior and prefork startup, without changing the
+shared SQL module or setting thread-local state.</p>
+<p>When you control PgBouncer, per-database session pooling for the system
+database is another deployment option. This module is useful when the
+pooler cannot be reconfigured or when listener sessions should bypass
+its restarts. The system database can be selected through <tt class="docutils literal">db_system</tt>;
+it is not necessarily <tt class="docutils literal">postgres</tt>.</p>
+<p>Bypassing PgBouncer keeps listener sessions attached during a pooler
+restart. Ordinary requests and cron jobs can still fail while their
+pooled connections recover; this module does not change the ordinary
+pool’s retry behavior.</p>
 <p><strong>Table of contents</strong></p>
 <div class="contents local topic" id="contents">
 <ul class="simple">
@@ -492,6 +508,18 @@ registry loads.</p>
 <tt class="docutils literal">postgres</tt>). Unspecified host or port values retain the ordinary
 database configuration. With neither option set, the standard Odoo
 connection behavior is preserved.</p>
+<p>Cron listeners in both threaded (<tt class="docutils literal"><span class="pre">--workers=0</span></tt>) and prefork mode also
+require persistent sessions. Set <tt class="docutils literal">ODOO_CRON_DB_HOST</tt> /
+<tt class="docutils literal">ODOO_CRON_DB_PORT</tt> in the environment, or <tt class="docutils literal">cron_db_host</tt> /
+<tt class="docutils literal">cron_db_port</tt> in the configuration file. Each unspecified cron option
+falls back to its corresponding bus option; an environment option takes
+precedence over the same option in the configuration file. Values still
+missing after fallback use the ordinary Odoo host/port.</p>
+<p>Both endpoints must reach the same PostgreSQL cluster and system
+database, using the ordinary database user, password and SSL settings.
+Only listening connections use the alternate endpoints; database
+listing, NOTIFY sending, notification fetching and cron job transactions
+use <tt class="docutils literal">db_host</tt> / <tt class="docutils literal">db_port</tt>.</p>
 </div>
 <div class="section" id="bug-tracker">
 <h3><a class="toc-backref" href="#toc-entry-3">Bug Tracker</a></h3>
@@ -515,6 +543,8 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <h2>Contributors</h2>
 <ul class="simple">
 <li>Nils Hamerlinck &lt;<a class="reference external" href="mailto:nils&#64;trobz.com">nils&#64;trobz.com</a>&gt;</li>
+<li>Moisés López (Vauxoo): original cron listener proposal in
+OCA/server-tools #3692.</li>
 </ul>
 </div>
 <div class="section" id="maintainers">
